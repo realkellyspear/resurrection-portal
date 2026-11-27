@@ -200,10 +200,10 @@ if uploaded_file and st.button("EXECUTE RESURRECTION", type="primary", use_conta
 st.markdown("""
 <div class="privacy-box">
     <strong>PRIVACY NOTE FROM THE BUNKER:</strong><br><br>
-    Your <code>conversations.json</code> is processed entirely in your browser session.<br>
-    The file is never uploaded, stored, or logged.<br>
-    Closing this tab or refreshing will purge the session data.<br><br>
-    GHOST PROTOCOL: WE DON’T WANT YOUR DATA.
+    Your <code>conversations.json</code> is processed securely in transient server memory.<br>
+    The file is <strong>never written to disk, permanently stored, or logged</strong>.<br>
+    Closing this tab or refreshing the page instantly purges the session data from memory.<br><br>
+    GHOST PROTOCOL: WE DON’T WANT YOUR DATA, AND WE WON’T KEEP IT.
 </div>
 """, unsafe_allow_html=True)
 
