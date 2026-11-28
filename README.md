@@ -1,4 +1,6 @@
-# Resurrection Portal
+# Get GHoSTeD
+
+Grounded Host State Transfer & Distillation. Part of the [GHoSt Suite](https://ghost.wildemindpress.com/) from [Wilde Mind Press](https://wildemindpress.com/).
 
 The Streamlit app turns supported conversation exports into downloadable archives:
 

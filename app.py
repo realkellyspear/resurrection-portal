@@ -7,8 +7,8 @@ from package_builder import build_ghosted_zip, build_pdf_zip
 
 
 st.set_page_config(
-    page_title="RESURRECTION • Wilde Mind Press",
-    page_icon="favicon_new.png",
+    page_title="Get GHoSTeD • Wilde Mind Press",
+    page_icon="ghostie.png",
     layout="centered",
 )
 
@@ -66,16 +66,30 @@ st.markdown("""
         letter-spacing: .1em;
         color: #c084fc;
     }
+    h1.portal-title { text-transform: none; }
+    .portal-nav { text-align: center; margin-bottom: 1.5rem; }
+    .portal-nav a { color: #c084fc; font-weight: 700; }
     .portal-footer { margin-top: 40px; color: #aaaab5; }
     code { color: #e5c7ff !important; background: #1b1524 !important; }
 </style>
 """, unsafe_allow_html=True)
 
-_, mid_col, _ = st.columns([1, 2, 1])
-with mid_col:
-    st.image("logo-main.png", width="stretch")
+st.markdown(
+    '<div class="portal-nav"><a href="https://wildemindpress.com/">'
+    '← Wilde Mind Press</a> &nbsp;·&nbsp; '
+    '<a href="https://ghost.wildemindpress.com/">The GHoSt Suite ↗</a></div>',
+    unsafe_allow_html=True,
+)
 
-st.markdown("<h1 style='text-align:center;'>RESURRECTION PROTOCOL</h1>", unsafe_allow_html=True)
+_, mid_col, _ = st.columns([1, 1, 1])
+with mid_col:
+    st.image("ghostie.png", caption=None, width="stretch")
+
+st.markdown("<h1 class='portal-title' style='text-align:center;'>Get GHoSTeD</h1>", unsafe_allow_html=True)
+st.markdown(
+    "<p class='portal-tagline'>GROUNDED HOST STATE TRANSFER &amp; DISTILLATION</p>",
+    unsafe_allow_html=True,
+)
 st.markdown(
     "<p class='portal-tagline'>THE CLOUD IS A CAGE. // WE BUILD THE BUNKER.</p>",
     unsafe_allow_html=True,
