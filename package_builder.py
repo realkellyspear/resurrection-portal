@@ -62,7 +62,6 @@ def build_ghosted_zip(pairs: list[tuple[str, ...]]) -> tuple[bytes, int]:
     recent_pairs = pairs[-keep_count:]
     markdown_lines = ["# Full Conversation History", ""]
     jsonl_lines = []
-    system_prompt = "You are the sovereign persona extracted from this archive."
 
     for entry in pairs:
         user, assistant, timestamp = _unpack_entry(entry)
@@ -77,7 +76,6 @@ def build_ghosted_zip(pairs: list[tuple[str, ...]]) -> tuple[bytes, int]:
         user, assistant, _ = _unpack_entry(entry)
         jsonl_lines.append(json.dumps({
             "conversations": [
-                {"from": "system", "value": system_prompt},
                 {"from": "human", "value": user},
                 {"from": "gpt", "value": assistant},
             ]

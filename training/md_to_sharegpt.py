@@ -7,7 +7,6 @@ import re
 from pathlib import Path
 
 
-SYSTEM_PROMPT = "You are the sovereign persona extracted from this archive."
 TURN_PATTERN = re.compile(
     r"\*\*(USER|AI)(?:\s+\[[^\]]+\])?:\*\*\s*(.*?)(?=\n\n\*\*(?:USER|AI)(?:\s+\[[^\]]+\])?:\*\*|\Z)",
     re.DOTALL,
@@ -48,7 +47,7 @@ def extract_pairs(markdown_files: list[Path]) -> list[tuple[str, str]]:
 def build_records(
     pairs: list[tuple[str, str]],
     recent_percentage: float = 0.40,
-    system_prompt: str = SYSTEM_PROMPT,
+    system_prompt: str | None = None,
 ) -> list[dict]:
     if not 0 < recent_percentage <= 1:
         raise ValueError("recent_percentage must be greater than 0 and at most 1.")
@@ -57,16 +56,17 @@ def build_records(
 
     keep_count = max(1, math.floor(len(pairs) * recent_percentage + 0.5))
     recent_pairs = pairs[-keep_count:]
-    return [
-        {
-            "conversations": [
-                {"from": "system", "value": system_prompt},
-                {"from": "human", "value": user},
-                {"from": "gpt", "value": assistant},
-            ]
-        }
-        for user, assistant in recent_pairs
-    ]
+    records = []
+    for user, assistant in recent_pairs:
+        conversations = []
+        if system_prompt:
+            conversations.append({"from": "system", "value": system_prompt})
+        conversations.extend((
+            {"from": "human", "value": user},
+            {"from": "gpt", "value": assistant},
+        ))
+        records.append({"conversations": conversations})
+    return records
 
 
 def main() -> None:

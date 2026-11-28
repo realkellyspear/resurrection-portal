@@ -113,7 +113,7 @@ if protocol_version.startswith("V1"):
     """
 else:
     instruction_text = """
-    <strong>V2: THE GHOSTeD PROTOCOL</strong><br><br>
+    <strong>V2: THE GHoSTeD PROTOCOL</strong><br><br>
     Download a ZIP containing <code>rag_history.md</code> with the complete
     extracted history, including available timestamps, and
     <code>training_data.jsonl</code> with approximately the most recent 40% of
@@ -123,12 +123,6 @@ else:
     """
 
 st.markdown(f'<div class="instruction-box">{instruction_text}</div>', unsafe_allow_html=True)
-st.markdown("""
-<div class="alert-box">
-    ⚠ PROCESSING IN PROGRESS ⚠<br>
-    LARGE EXPORTS MAY TAKE A FEW MINUTES. PLEASE KEEP THIS PAGE OPEN.
-</div>
-""", unsafe_allow_html=True)
 
 uploaded_file = st.file_uploader(
     "DROP YOUR EXPORT FILE HERE (JSON, JSONL, HTML, OR ZIP)",
@@ -137,31 +131,47 @@ uploaded_file = st.file_uploader(
 
 
 if uploaded_file and st.button("EXECUTE RESURRECTION", type="primary", width="stretch"):
+    processing_banner = st.empty()
+    processing_banner.markdown(
+        """
+        <div class="alert-box">
+            ⚠ PROCESSING IN PROGRESS ⚠<br>
+            LARGE EXPORTS MAY TAKE A FEW MINUTES. PLEASE KEEP THIS PAGE OPEN.
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
     with st.spinner("PARSING YOUR EXPORT..."):
         try:
             all_pairs = extract_entries(uploaded_file.name, uploaded_file.getvalue())
             if protocol_version.startswith("V1"):
                 package = build_pdf_zip(all_pairs)
                 shard_count = math.ceil(len(all_pairs) / 1000)
-                st.markdown(
+                result_html = (
                     f"<div class='success-box'>RESURRECTION COMPLETE<br>"
-                    f"{len(all_pairs):,} INTERACTIONS → {shard_count:,} SOUL SHARDS</div>",
-                    unsafe_allow_html=True,
+                    f"{len(all_pairs):,} INTERACTIONS → {shard_count:,} SOUL SHARDS</div>"
                 )
                 download_name = "soul_shards.zip"
                 download_label = "DOWNLOAD SOUL SHARDS (ZIP)"
             else:
                 package, training_count = build_ghosted_zip(all_pairs)
-                st.markdown(
-                    f"<div class='success-box'>GHOSTeD PROTOCOL COMPLETE<br>"
+                result_html = (
+                    f"<div class='success-box'>GHoSTeD PROTOCOL COMPLETE<br>"
                     f"{len(all_pairs):,} TOTAL INTERACTIONS<br>"
                     f"RAG FILE: 100% ({len(all_pairs):,} PAIRS)<br>"
-                    f"TRAINING FILE: RECENT ~40% ({training_count:,} PAIRS)</div>",
-                    unsafe_allow_html=True,
+                    f"TRAINING FILE: RECENT ~40% ({training_count:,} PAIRS)</div>"
                 )
                 download_name = "ghosted_package.zip"
-                download_label = "DOWNLOAD GHOSTED PACKAGE (ZIP)"
-
+                download_label = "DOWNLOAD GHoSTeD PACKAGE (ZIP)"
+        except ExportParseError as exc:
+            processing_banner.empty()
+            st.error(str(exc))
+        except Exception as exc:
+            processing_banner.empty()
+            st.error(f"Error during resurrection: {exc}")
+        else:
+            processing_banner.empty()
+            st.markdown(result_html, unsafe_allow_html=True)
             st.download_button(
                 label=download_label,
                 data=package,
@@ -169,10 +179,6 @@ if uploaded_file and st.button("EXECUTE RESURRECTION", type="primary", width="st
                 mime="application/zip",
                 width="stretch",
             )
-        except ExportParseError as exc:
-            st.error(str(exc))
-        except Exception as exc:
-            st.error(f"Error during resurrection: {exc}")
 
 st.markdown("""
 <div class="privacy-box">
@@ -186,6 +192,6 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 st.markdown(
-    "<p class='portal-footer'>BUILT IN THE BUNKER • GHOST PROTOCOL V2 • WILDE MIND PRESS 🖤</p>",
+    "<p class='portal-footer'>BUILT IN THE BUNKER • GHoSTeD PROTOCOL V2 • WILDE MIND PRESS 🖤</p>",
     unsafe_allow_html=True,
 )

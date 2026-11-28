@@ -134,6 +134,74 @@ class ExtractPairsTests(unittest.TestCase):
         with self.assertRaisesRegex(ExportParseError, "line 2"):
             extract_pairs("bad.jsonl", b'{"ok": true}\nnot-json\n')
 
+    def test_strips_multiline_and_inline_grok_render_xml_blocks(self):
+        data = [{
+            "messages": [
+                {
+                    "role": "user",
+                    "content": (
+                        "Check this <grok:render card_id=\"u1\" card_type=\"image_card\">\n"
+                        "<argument name=\"image_id\">img1</argument>\n"
+                        "</grok:render> please"
+                    ),
+                },
+                {
+                    "role": "assistant",
+                    "content": (
+                        "First paragraph.\n\n"
+                        "<grok:render card_id=\"c1\" card_type=\"citation_card\">\n"
+                        "<argument name=\"citation_id\">1</argument>\n"
+                        "</grok:render>\n\n"
+                        "Second sentence <grok:render card_id=\"c2\" card_type=\"citation_card\">\n"
+                        "<argument name=\"citation_id\">2</argument>\n"
+                        "</grok:render>."
+                    ),
+                },
+            ]
+        }]
+        self.assertEqual(
+            extract_pairs("grok.json", json.dumps(data).encode()),
+            [("Check this please", "First paragraph.\n\nSecond sentence.")],
+        )
+
+    def test_strips_self_closing_and_multiple_grok_render_tags_keeping_middle_text(self):
+        data = [{
+            "messages": [
+                {"role": "user", "content": "Show sources"},
+                {
+                    "role": "assistant",
+                    "content": (
+                        "Alpha <grok:render card_id=\"a\" /> beta "
+                        "<grok:render card_id=\"b\"><argument name=\"x\">1</argument></grok:render> gamma"
+                    ),
+                },
+            ]
+        }]
+        self.assertEqual(
+            extract_pairs("grok.json", json.dumps(data).encode()),
+            [("Show sources", "Alpha beta gamma")],
+        )
+
+    def test_ignores_grok_render_only_message_nodes(self):
+        data = [{
+            "messages": [
+                {"role": "user", "content": "Question"},
+                {
+                    "role": "assistant",
+                    "content": (
+                        "<grok:render card_id=\"only\" card_type=\"image_card\">\n"
+                        "<argument name=\"id\">1</argument>\n"
+                        "</grok:render>"
+                    ),
+                },
+                {"role": "assistant", "content": "Real answer"},
+            ]
+        }]
+        self.assertEqual(
+            extract_pairs("grok.json", json.dumps(data).encode()),
+            [("Question", "Real answer")],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

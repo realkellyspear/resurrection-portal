@@ -20,11 +20,11 @@ class MarkdownConversionTests(unittest.TestCase):
         ])
         records = build_records(pairs, recent_percentage=0.5)
         self.assertEqual(
-            [record["conversations"][1]["value"] for record in records],
+            [record["conversations"][0]["value"] for record in records],
             ["user 10", "user 100"],
         )
         self.assertTrue(all(
-            len(record["conversations"]) == 3
+            [turn["from"] for turn in record["conversations"]] == ["human", "gpt"]
             for record in records
         ))
 
@@ -32,7 +32,19 @@ class MarkdownConversionTests(unittest.TestCase):
         pairs = [(f"user {index}", f"answer {index}") for index in range(5)]
         records = build_records(pairs, recent_percentage=0.4)
         self.assertEqual(len(records), 2)
-        self.assertEqual(records[0]["conversations"][1]["value"], "user 3")
+        self.assertEqual(records[0]["conversations"][0]["value"], "user 3")
+        self.assertEqual(records[0]["conversations"][1]["value"], "answer 3")
+
+    def test_supports_optional_explicit_system_prompt(self):
+        records = build_records([("hello", "world")], recent_percentage=1.0, system_prompt="Custom")
+        self.assertEqual(
+            records[0]["conversations"],
+            [
+                {"from": "system", "value": "Custom"},
+                {"from": "human", "value": "hello"},
+                {"from": "gpt", "value": "world"},
+            ],
+        )
 
 
 if __name__ == "__main__":

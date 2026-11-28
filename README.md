@@ -14,7 +14,7 @@ The app accepts `.json`, `.jsonl`, Gemini Takeout `.html`/`.htm`, and `.zip` fil
 The V2 JSONL uses one ShareGPT record per interaction:
 
 ```json
-{"conversations":[{"from":"system","value":"..."},{"from":"human","value":"..."},{"from":"gpt","value":"..."}]}
+{"conversations":[{"from":"human","value":"..."},{"from":"gpt","value":"..."}]}
 ```
 
 `training/train_sft.py` consumes that format. It uses `MODEL_NAME`, `TRAINING_DATA`, `OUTPUT_DIR`, and `MAX_SEQ_LENGTH` environment variables for configuration. The other scripts provide a compatibility entry point, a Markdown-to-ShareGPT converter for existing `ghost_pcp_*.md` volumes, a sample inference script, and an adapter merge script. Training requires a compatible CUDA/Unsloth environment; the Streamlit app dependencies alone are not sufficient to run model training.

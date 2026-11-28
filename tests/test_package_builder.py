@@ -3,6 +3,7 @@ import json
 import unittest
 import zipfile
 
+from export_parser import extract_entries
 from package_builder import build_ghosted_zip, build_pdf_zip
 
 
@@ -24,8 +25,78 @@ class PackageBuilderTests(unittest.TestCase):
         self.assertIn("USER [2025-01-01 12:00:00]", markdown)
         self.assertEqual(kept_count, 2)
         self.assertEqual(len(rows), 2)
-        self.assertEqual(rows[0]["conversations"][1]["value"], "question 3")
-        self.assertEqual(rows[0]["conversations"][2]["value"], "answer 3")
+        self.assertEqual(
+            rows[0]["conversations"],
+            [
+                {"from": "human", "value": "question 3"},
+                {"from": "gpt", "value": "answer 3"},
+            ],
+        )
+        self.assertTrue(all(
+            turn["from"] != "system"
+            for row in rows
+            for turn in row["conversations"]
+        ))
+
+    def test_grok_export_end_to_end_sorts_slices_and_strips_grok_render(self):
+        grok_export = [
+            {
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": "Later question",
+                        "created_at": "2026-01-02T10:00:00Z",
+                    },
+                    {
+                        "role": "grok",
+                        "content": (
+                            "Later answer <grok:render card_id=\"c2\" card_type=\"citation_card\">\n"
+                            "<argument name=\"id\">2</argument>\n"
+                            "</grok:render> clean."
+                        ),
+                        "created_at": "2026-01-02T10:01:00Z",
+                    },
+                ]
+            },
+            {
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": "Earlier question",
+                        "created_at": "2025-06-01T10:00:00Z",
+                    },
+                    {
+                        "role": "grok",
+                        "content": (
+                            "Earlier answer <grok:render card_id=\"c1\" card_type=\"image_card\" />."
+                        ),
+                        "created_at": "2025-06-01T10:01:00Z",
+                    },
+                ]
+            },
+        ]
+        entries = extract_entries("grok.json", json.dumps(grok_export).encode())
+        package, kept_count = build_ghosted_zip(entries)
+        with zipfile.ZipFile(io.BytesIO(package)) as archive:
+            markdown = archive.read("rag_history.md").decode()
+            rows = [
+                json.loads(line)
+                for line in archive.read("training_data.jsonl").decode().splitlines()
+            ]
+        self.assertEqual(kept_count, 1)
+        self.assertNotIn("<grok:render", markdown)
+        self.assertLess(markdown.index("Earlier question"), markdown.index("Later question"))
+        self.assertIn("Earlier answer.", markdown)
+        self.assertIn("Later answer clean.", markdown)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(
+            rows[0]["conversations"],
+            [
+                {"from": "human", "value": "Later question"},
+                {"from": "gpt", "value": "Later answer clean."},
+            ],
+        )
+        self.assertNotIn("<grok:render", json.dumps(rows))
 
     def test_pdf_package_escapes_markup_and_shards_at_1000_pairs(self):
         package = build_pdf_zip([("question & <tag>", "answer & <tag>")] * 1001)

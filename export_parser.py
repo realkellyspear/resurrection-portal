@@ -62,6 +62,19 @@ _TIMESTAMP_KEYS = (
     "updated_at",
 )
 
+_GROK_RENDER_RE = re.compile(
+    r"[ \t]*(?:<grok:render\b[^>]*/>|<grok:render\b[^>]*(?<!/)>.*?</grok:render>)",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def _strip_grok_render(text: str) -> str:
+    if "<grok:render" not in text.lower():
+        return text
+    cleaned = _GROK_RENDER_RE.sub("", text)
+    cleaned = re.sub(r"\n[ \t]*\n[ \t]*\n+", "\n\n", cleaned)
+    return cleaned.strip()
+
 
 def _format_timestamp(raw: object) -> str:
     if raw is None or isinstance(raw, bool):
@@ -287,7 +300,7 @@ def _role_text_timestamp(message: object) -> tuple[str, str, str]:
                 break
 
     timestamp = _timestamp_from_object(inner) or _timestamp_from_object(message)
-    return role, "\n".join(part for part in parts if part).strip(), timestamp
+    return role, _strip_grok_render("\n".join(part for part in parts if part).strip()), timestamp
 
 
 def _ordered_mapping_nodes(mapping: dict[str, Any]) -> list[object]:
@@ -597,11 +610,13 @@ def extract_entries(filename: str, raw: bytes) -> list[tuple[str, str, str]]:
     else:
         raise ExportParseError("Supported uploads are .json, .jsonl, .html, and .zip.")
 
-    pairs = [
-        (user.strip(), assistant.strip(), timestamp)
-        for user, assistant, timestamp in pairs
-        if user.strip() and assistant.strip()
-    ]
+    cleaned_pairs: list[tuple[str, str, str]] = []
+    for user, assistant, timestamp in pairs:
+        clean_user = _strip_grok_render(user).strip()
+        clean_assistant = _strip_grok_render(assistant).strip()
+        if clean_user and clean_assistant:
+            cleaned_pairs.append((clean_user, clean_assistant, timestamp))
+    pairs = cleaned_pairs
     if not pairs:
         raise ExportParseError(
             "No complete user/assistant interactions were found. Check that the export format is supported."
