@@ -1,9 +1,35 @@
+from datetime import datetime, timezone
 import io
 import json
+import struct
 import unittest
 import zipfile
 
 from export_parser import ExportParseError, extract_entries, extract_pairs
+
+
+def _make_encrypted_zip_bytes(
+    member_name: str,
+    payload: bytes,
+    compress_method: int | None = None,
+) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(member_name, payload)
+    raw = bytearray(buffer.getvalue())
+    local_offset = raw.find(b"PK\x03\x04")
+    cd_offset = raw.find(b"PK\x01\x02")
+    assert local_offset != -1 and cd_offset != -1
+
+    local_flags = struct.unpack_from("<H", raw, local_offset + 6)[0] | 0x0001
+    struct.pack_into("<H", raw, local_offset + 6, local_flags)
+    cd_flags = struct.unpack_from("<H", raw, cd_offset + 8)[0] | 0x0001
+    struct.pack_into("<H", raw, cd_offset + 8, cd_flags)
+
+    if compress_method is not None:
+        struct.pack_into("<H", raw, local_offset + 8, compress_method)
+        struct.pack_into("<H", raw, cd_offset + 10, compress_method)
+    return bytes(raw)
 
 
 class ExtractPairsTests(unittest.TestCase):
@@ -201,6 +227,73 @@ class ExtractPairsTests(unittest.TestCase):
             extract_pairs("grok.json", json.dumps(data).encode()),
             [("Question", "Real answer")],
         )
+
+    def test_encrypted_character_ai_zip_shows_extraction_guidance(self):
+        payload = json.dumps([{"messages": [
+            {"role": "user", "content": "Hi"},
+            {"role": "assistant", "content": "Hello"},
+        ]}]).encode()
+        for compress_method in (None, 99):
+            encrypted_zip = _make_encrypted_zip_bytes(
+                "message.json",
+                payload,
+                compress_method=compress_method,
+            )
+            with self.assertRaises(ExportParseError) as ctx:
+                extract_entries("character_ai_export.zip", encrypted_zip)
+            message = str(ctx.exception)
+            self.assertIn("password-protected", message)
+            self.assertIn("message.json", message)
+            self.assertIn("lowercase", message)
+
+    def test_grok_prod_backend_mongodb_extended_json_timestamps_sort_chronologically(self):
+        timestamps_ms = [
+            "1735000000000",  # 4th
+            "1730000000000",  # 1st
+            "1738000000000",  # 5th (latest)
+            "1732000000000",  # 2nd
+            "1734000000000",  # 3rd
+        ]
+        grok_export = {
+            "conversations": [
+                {
+                    "conversation": {"id": f"conv-{idx}"},
+                    "responses": [
+                        {
+                            "response": {
+                                "sender": "human",
+                                "message": f"User prompt {ms}",
+                                "create_time": {"$date": {"$numberLong": ms}},
+                            }
+                        },
+                        {
+                            "response": {
+                                "sender": "assistant",
+                                "message": f"Grok reply {ms}",
+                                "create_time": {"$date": {"$numberLong": str(int(ms) + 5000)}},
+                            }
+                        },
+                    ],
+                }
+                for idx, ms in enumerate(timestamps_ms)
+            ]
+        }
+        entries = extract_entries("prod-grok-backend.json", json.dumps(grok_export).encode())
+        expected_1730 = datetime.fromtimestamp(1730000000, tz=timezone.utc).astimezone().strftime(
+            "%Y-%m-%d %H:%M:%S"
+        )
+        self.assertEqual(len(entries), 5)
+        self.assertEqual(
+            [user for user, _, _ in entries],
+            [
+                "User prompt 1730000000000",
+                "User prompt 1732000000000",
+                "User prompt 1734000000000",
+                "User prompt 1735000000000",
+                "User prompt 1738000000000",
+            ],
+        )
+        self.assertEqual(entries[0][2], expected_1730)
 
 
 if __name__ == "__main__":

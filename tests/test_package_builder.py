@@ -98,6 +98,55 @@ class PackageBuilderTests(unittest.TestCase):
         )
         self.assertNotIn("<grok:render", json.dumps(rows))
 
+    def test_grok_prod_backend_mongodb_timestamps_preserve_40_percent_recent_slice(self):
+        timestamps_ms = [
+            "1735000000000",  # 4th
+            "1730000000000",  # 1st
+            "1738000000000",  # 5th (latest)
+            "1732000000000",  # 2nd
+            "1734000000000",  # 3rd
+        ]
+        grok_export = {
+            "conversations": [
+                {
+                    "conversation": {"id": f"conv-{idx}"},
+                    "responses": [
+                        {
+                            "response": {
+                                "sender": "human",
+                                "message": f"Prompt {ms}",
+                                "create_time": {"$date": {"$numberLong": ms}},
+                            }
+                        },
+                        {
+                            "response": {
+                                "sender": "assistant",
+                                "message": f"Reply {ms}",
+                                "create_time": {"$date": {"$numberLong": str(int(ms) + 5000)}},
+                            }
+                        },
+                    ],
+                }
+                for idx, ms in enumerate(timestamps_ms)
+            ]
+        }
+        entries = extract_entries("prod-grok-backend.json", json.dumps(grok_export).encode())
+        package, kept_count = build_ghosted_zip(entries)
+        with zipfile.ZipFile(io.BytesIO(package)) as archive:
+            markdown = archive.read("rag_history.md").decode()
+            rows = [
+                json.loads(line)
+                for line in archive.read("training_data.jsonl").decode().splitlines()
+            ]
+        self.assertEqual(kept_count, 2)
+        self.assertLess(markdown.index("Prompt 1730000000000"), markdown.index("Prompt 1732000000000"))
+        self.assertLess(markdown.index("Prompt 1734000000000"), markdown.index("Prompt 1735000000000"))
+        self.assertLess(markdown.index("Prompt 1735000000000"), markdown.index("Prompt 1738000000000"))
+        self.assertEqual(
+            [row["conversations"][0]["value"] for row in rows],
+            ["Prompt 1735000000000", "Prompt 1738000000000"],
+        )
+
     def test_pdf_package_escapes_markup_and_shards_at_1000_pairs(self):
         package = build_pdf_zip([("question & <tag>", "answer & <tag>")] * 1001)
         with zipfile.ZipFile(io.BytesIO(package)) as archive:

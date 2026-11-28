@@ -40,6 +40,12 @@ _IGNORED_JSON_NAMES = {
     "persona.json",
 }
 
+_ENCRYPTED_ZIP_ERROR = (
+    "This ZIP archive is password-protected (common for official Character.AI exports). "
+    "Please extract message.json locally first using your lowercase account email as the "
+    "password, then upload message.json instead."
+)
+
 _ASSISTANT_ROLES = {
     "assistant",
     "bot",
@@ -572,19 +578,28 @@ def _extract_zip(raw: bytes) -> list[tuple[str, str, str]]:
 
     with archive:
         infos = [info for info in archive.infolist() if not info.is_dir()]
+        info_by_name = {info.filename: info for info in infos}
         total_size = sum(info.file_size for info in infos)
         if total_size > 512 * 1024 * 1024:
             raise ExportParseError("The uncompressed ZIP contents exceed the 512 MB processing limit.")
         candidates = _zip_candidates([info.filename for info in infos])
         if not candidates:
+            if any(info.flag_bits & 0x1 for info in infos):
+                raise ExportParseError(_ENCRYPTED_ZIP_ERROR)
             raise ExportParseError(
                 "No supported conversation JSON, JSONL, or Gemini Takeout HTML was found in the ZIP."
             )
-        pairs: list[tuple[str, str]] = []
+        pairs: list[tuple[str, str, str]] = []
         for name in candidates:
+            info = info_by_name.get(name)
+            if info is not None and (info.flag_bits & 0x1):
+                raise ExportParseError(_ENCRYPTED_ZIP_ERROR)
             try:
                 raw_member = archive.read(name)
-            except (KeyError, RuntimeError, zipfile.BadZipFile) as exc:
+            except (KeyError, RuntimeError, NotImplementedError, zipfile.BadZipFile) as exc:
+                err_msg = str(exc).lower()
+                if "encrypted" in err_msg or "password" in err_msg:
+                    raise ExportParseError(_ENCRYPTED_ZIP_ERROR) from exc
                 raise ExportParseError(f"Could not read ZIP member {Path(name).name}: {exc}") from exc
             suffix = Path(name).suffix.lower()
             if suffix == ".json":
