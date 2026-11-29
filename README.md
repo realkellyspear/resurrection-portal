@@ -5,7 +5,7 @@ Grounded Host State Transfer & Distillation. Part of the [GHoSt Suite](https://g
 The Streamlit app turns supported conversation exports into downloadable archives:
 
 - **V1.1 Soul Shards:** PDF volumes containing the extracted user/assistant interactions.
-- **V2 GHoSTeD:** `rag_history.md` with the full extracted history and `training_data.jsonl` with the latest approximately 40% of complete interactions.
+- **V2 GHoSTeD:** `rag_history.md` with the full extracted history, `training_data.jsonl` with the latest approximately 40% of complete interactions, and `dpo_candidates.jsonl` with up to 400 filtered preference seeds.
 
 ## Supported uploads
 
@@ -15,6 +15,12 @@ The V2 JSONL uses one ShareGPT record per interaction:
 
 ```json
 {"conversations":[{"from":"human","value":"..."},{"from":"gpt","value":"..."}]}
+```
+
+`dpo_candidates.jsonl` uses one DPO seed record per candidate (up to 400 clean pairs from the recent 40% slice, falling back to 100% if fewer than 100 survive). `"rejected"` is intentionally blank so you can populate it with a base-model generation pass before DPO/ORPO training:
+
+```json
+{"prompt":"...","chosen":"...","rejected":""}
 ```
 
 `training/train_sft.py` consumes that format. It uses `MODEL_NAME`, `TRAINING_DATA`, `OUTPUT_DIR`, and `MAX_SEQ_LENGTH` environment variables for configuration. The other scripts provide a compatibility entry point, a Markdown-to-ShareGPT converter for existing `ghost_pcp_*.md` volumes, a sample inference script, and an adapter merge script. Training requires a compatible CUDA/Unsloth environment; the Streamlit app dependencies alone are not sufficient to run model training.

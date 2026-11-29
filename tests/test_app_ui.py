@@ -27,13 +27,15 @@ class AppUITests(unittest.TestCase):
             self.assertNotIn("GHOSTED", md_v1)
             self.assertIn("Get GHoSTeD", md_v1)
 
-            at.radio[0].set_value("V2: GHoSTeD (Markdown + 40% JSONL for training)").run()
+            at.radio[0].set_value("V2: GHoSTeD (Markdown + 40% JSONL + DPO seeds)").run()
             self.assertFalse(at.exception, f"V2 run raised: {at.exception}")
             md_v2 = "\n".join(m.value for m in at.markdown)
             self.assertNotIn("PROCESSING IN PROGRESS", md_v2)
             self.assertNotIn("GHOSTeD", md_v2)
             self.assertNotIn("GHOSTED", md_v2)
             self.assertIn("V2: THE GHoSTeD PROTOCOL", md_v2)
+            self.assertIn("dpo_candidates.jsonl", md_v2)
+            self.assertIn("intentionally blank", md_v2)
         finally:
             os.chdir(prev_cwd)
 

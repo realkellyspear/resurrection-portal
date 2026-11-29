@@ -100,7 +100,7 @@ protocol_version = st.radio(
     "Choose your output format:",
     (
         "V1.1: SOUL SHARDS (PDF for NotebookLM)",
-        "V2: GHoSTeD (Markdown + 40% JSONL for training)",
+        "V2: GHoSTeD (Markdown + 40% JSONL + DPO seeds)",
     ),
 )
 
@@ -115,11 +115,15 @@ else:
     instruction_text = """
     <strong>V2: THE GHoSTeD PROTOCOL</strong><br><br>
     Download a ZIP containing <code>rag_history.md</code> with the complete
-    extracted history, including available timestamps, and
+    extracted history (including available timestamps),
     <code>training_data.jsonl</code> with approximately the most recent 40% of
-    complete interactions. Timestamped exports are ordered chronologically;
-    otherwise the export's order is used. JSONL is in ShareGPT format for the
-    supplied Unsloth training pipeline.
+    complete interactions in ShareGPT format for the supplied Unsloth SFT
+    pipeline, and <code>dpo_candidates.jsonl</code> with up to 400 clean,
+    high-entropy preference seeds from the recent 40% slice (falling back to
+    100% if fewer than 100 survive). In <code>dpo_candidates.jsonl</code>,
+    <code>"rejected"</code> is intentionally blank so you can populate it via
+    a base-model pass before DPO/ORPO training. Timestamped exports are ordered
+    chronologically; otherwise the export's order is used.
     """
 
 st.markdown(f'<div class="instruction-box">{instruction_text}</div>', unsafe_allow_html=True)
@@ -154,12 +158,13 @@ if uploaded_file and st.button("EXECUTE RESURRECTION", type="primary", width="st
                 download_name = "soul_shards.zip"
                 download_label = "DOWNLOAD SOUL SHARDS (ZIP)"
             else:
-                package, training_count = build_ghosted_zip(all_pairs)
+                package, training_count, dpo_count = build_ghosted_zip(all_pairs)
                 result_html = (
                     f"<div class='success-box'>GHoSTeD PROTOCOL COMPLETE<br>"
                     f"{len(all_pairs):,} TOTAL INTERACTIONS<br>"
                     f"RAG FILE: 100% ({len(all_pairs):,} PAIRS)<br>"
-                    f"TRAINING FILE: RECENT ~40% ({training_count:,} PAIRS)</div>"
+                    f"TRAINING FILE: RECENT ~40% ({training_count:,} PAIRS)<br>"
+                    f"DPO CANDIDATES: {dpo_count:,} SEEDS (rejected blank for base-model pass)</div>"
                 )
                 download_name = "ghosted_package.zip"
                 download_label = "DOWNLOAD GHoSTeD PACKAGE (ZIP)"

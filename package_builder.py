@@ -10,6 +10,8 @@ from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
+from dpo_builder import select_dpo_candidates
+
 
 def _unpack_entry(entry: tuple[str, ...]) -> tuple[str, str, str]:
     user, assistant = entry[:2]
@@ -57,7 +59,7 @@ def build_pdf_zip(pairs: list[tuple[str, ...]]) -> bytes:
     return zip_buffer.getvalue()
 
 
-def build_ghosted_zip(pairs: list[tuple[str, ...]]) -> tuple[bytes, int]:
+def build_ghosted_zip(pairs: list[tuple[str, ...]]) -> tuple[bytes, int, int]:
     keep_count = max(1, math.floor(len(pairs) * 0.40 + 0.5))
     recent_pairs = pairs[-keep_count:]
     markdown_lines = ["# Full Conversation History", ""]
@@ -81,8 +83,14 @@ def build_ghosted_zip(pairs: list[tuple[str, ...]]) -> tuple[bytes, int]:
             ]
         }, ensure_ascii=False))
 
+    dpo_candidates = select_dpo_candidates(pairs, recent_pairs)
+    dpo_jsonl = "\n".join(json.dumps(row, ensure_ascii=False) for row in dpo_candidates)
+    if dpo_jsonl:
+        dpo_jsonl += "\n"
+
     buffer = BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
         zip_file.writestr("rag_history.md", "\n".join(markdown_lines))
         zip_file.writestr("training_data.jsonl", "\n".join(jsonl_lines) + "\n")
-    return buffer.getvalue(), len(recent_pairs)
+        zip_file.writestr("dpo_candidates.jsonl", dpo_jsonl)
+    return buffer.getvalue(), len(recent_pairs), len(dpo_candidates)

@@ -13,13 +13,15 @@ class PackageBuilderTests(unittest.TestCase):
             (f"question {index}", f"answer {index}", f"2025-01-0{index + 1} 12:00:00")
             for index in range(5)
         ]
-        package, kept_count = build_ghosted_zip(pairs)
+        package, kept_count, dpo_count = build_ghosted_zip(pairs)
         with zipfile.ZipFile(io.BytesIO(package)) as archive:
+            self.assertIn("dpo_candidates.jsonl", archive.namelist())
             markdown = archive.read("rag_history.md").decode()
             rows = [
                 json.loads(line)
                 for line in archive.read("training_data.jsonl").decode().splitlines()
             ]
+        self.assertEqual(dpo_count, 0)
         self.assertIn("question 0", markdown)
         self.assertIn("answer 4", markdown)
         self.assertIn("USER [2025-01-01 12:00:00]", markdown)
@@ -76,8 +78,9 @@ class PackageBuilderTests(unittest.TestCase):
             },
         ]
         entries = extract_entries("grok.json", json.dumps(grok_export).encode())
-        package, kept_count = build_ghosted_zip(entries)
+        package, kept_count, _ = build_ghosted_zip(entries)
         with zipfile.ZipFile(io.BytesIO(package)) as archive:
+            self.assertIn("dpo_candidates.jsonl", archive.namelist())
             markdown = archive.read("rag_history.md").decode()
             rows = [
                 json.loads(line)
@@ -131,8 +134,9 @@ class PackageBuilderTests(unittest.TestCase):
             ]
         }
         entries = extract_entries("prod-grok-backend.json", json.dumps(grok_export).encode())
-        package, kept_count = build_ghosted_zip(entries)
+        package, kept_count, _ = build_ghosted_zip(entries)
         with zipfile.ZipFile(io.BytesIO(package)) as archive:
+            self.assertIn("dpo_candidates.jsonl", archive.namelist())
             markdown = archive.read("rag_history.md").decode()
             rows = [
                 json.loads(line)
@@ -146,6 +150,34 @@ class PackageBuilderTests(unittest.TestCase):
             [row["conversations"][0]["value"] for row in rows],
             ["Prompt 1735000000000", "Prompt 1738000000000"],
         )
+
+    def test_ghosted_package_includes_dpo_candidates_jsonl(self):
+        pairs = [
+            (
+                "How do we keep the voice steady across long conversations?",
+                "Start from real cadence and let rhythm carry across sentences.\n\nParagraph breaks matter just as much as word choice here.",
+                "2026-01-01 10:00:00",
+            ),
+            (
+                "Why avoid overly stiff prompt scaffolding during fine-tuning?",
+                "Because heavy wrappers teach the model to wait for magic triggers instead of speaking naturally right away.",
+                "2026-01-02 10:00:00",
+            ),
+        ]
+        package, kept_count, dpo_count = build_ghosted_zip(pairs)
+        self.assertEqual(kept_count, 1)
+        self.assertEqual(dpo_count, 2)
+        with zipfile.ZipFile(io.BytesIO(package)) as archive:
+            dpo_rows = [
+                json.loads(line)
+                for line in archive.read("dpo_candidates.jsonl").decode().splitlines()
+                if line.strip()
+            ]
+        self.assertEqual(len(dpo_rows), 2)
+        for row in dpo_rows:
+            self.assertEqual(set(row.keys()), {"prompt", "chosen", "rejected"})
+            self.assertEqual(row["rejected"], "")
+        self.assertTrue(any("\n\nParagraph breaks matter" in row["chosen"] for row in dpo_rows))
 
     def test_pdf_package_escapes_markup_and_shards_at_1000_pairs(self):
         package = build_pdf_zip([("question & <tag>", "answer & <tag>")] * 1001)
