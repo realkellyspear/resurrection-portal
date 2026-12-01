@@ -1,3 +1,5 @@
+![Get GHoSTeD — Grounded Host State Transfer & Distillation](assets/ghosted_social_preview.png)
+
 # Get GHoSTeD
 
 Grounded Host State Transfer & Distillation. Part of the [GHoSt Suite](https://ghost.wildemindpress.com/) from [Wilde Mind Press](https://wildemindpress.com/).
@@ -6,6 +8,14 @@ The Streamlit app turns supported conversation exports into downloadable archive
 
 - **V1.1 Soul Shards:** PDF volumes containing the extracted user/assistant interactions.
 - **V2 GHoSTeD:** `rag_history.md` with the full extracted history, `training_data.jsonl` with the latest configurable percentage (default 40%) of complete interactions, and `dpo_candidates.jsonl` with up to 400 filtered preference seeds.
+
+## See It in Action
+
+<p align="center">
+  <img src="assets/ghosted_v1.png" alt="Get GHoSTeD V1.1 Soul Shards PDF export mode" width="380">
+  &nbsp;
+  <img src="assets/ghosted_v2.png" alt="Get GHoSTeD V2 protocol with configurable training slice slider and Colab link" width="380">
+</p>
 
 ## Supported uploads
 
