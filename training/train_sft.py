@@ -1,4 +1,4 @@
-"""Fine-tune a Gemma 4 adapter on the portal's ShareGPT JSONL output."""
+"""Fine-tune a persona adapter on the portal's ShareGPT JSONL output."""
 
 import os
 from pathlib import Path
@@ -10,14 +10,20 @@ from trl import SFTTrainer
 from unsloth import FastLanguageModel
 from unsloth.chat_templates import get_chat_template, train_on_responses_only
 
+try:
+    from training.model_templates import resolve_template_config
+except ImportError:
+    from model_templates import resolve_template_config
+
 
 MODEL_NAME = os.environ.get("MODEL_NAME", "unsloth/gemma-4-12b-it")
+CHAT_TEMPLATE = os.environ.get("CHAT_TEMPLATE", "")
 DATA_FILE = Path(os.environ.get("TRAINING_DATA", "training_data.jsonl"))
 OUTPUT_DIR = os.environ.get("OUTPUT_DIR", "gemma4_persona_adapter")
 MAX_SEQ_LENGTH = int(os.environ.get("MAX_SEQ_LENGTH", "2048"))
 
 
-def _format_conversations(examples, tokenizer):
+def _format_conversations(examples, tokenizer, supports_system_role: bool = True):
     texts = []
     for conversation in examples["conversations"]:
         if not isinstance(conversation, list):
@@ -32,10 +38,11 @@ def _format_conversations(examples, tokenizer):
                 raise ValueError(f"Unsupported ShareGPT role: {role!r}")
             messages.append({"role": role_map[role], "content": turn["value"]})
 
-        if messages and messages[0]["role"] == "system":
+        if not supports_system_role and messages and messages[0]["role"] == "system":
             system_content = messages.pop(0)["content"]
             if messages and messages[0]["role"] == "user":
                 messages[0]["content"] = system_content + "\n\n" + messages[0]["content"]
+
         if not messages:
             raise ValueError("A conversation must include at least one user or assistant turn.")
         texts.append(tokenizer.apply_chat_template(
@@ -49,6 +56,8 @@ def _format_conversations(examples, tokenizer):
 def main() -> None:
     if not DATA_FILE.is_file():
         raise FileNotFoundError(f"Training data not found: {DATA_FILE.resolve()}")
+
+    template_cfg = resolve_template_config(MODEL_NAME, CHAT_TEMPLATE)
 
     model, tokenizer = FastLanguageModel.from_pretrained(
         model_name=MODEL_NAME,
@@ -69,11 +78,19 @@ def main() -> None:
         use_gradient_checkpointing="unsloth",
         use_dora=True,
     )
-    tokenizer = get_chat_template(tokenizer, chat_template="gemma")
+    tokenizer = get_chat_template(
+        tokenizer,
+        chat_template=str(template_cfg["chat_template"]),
+    )
 
+    supports_system = bool(template_cfg["supports_system_role"])
     dataset = load_dataset("json", data_files=str(DATA_FILE), split="train")
     dataset = dataset.map(
-        lambda examples: _format_conversations(examples, tokenizer),
+        lambda examples: _format_conversations(
+            examples,
+            tokenizer,
+            supports_system_role=supports_system,
+        ),
         batched=True,
     )
     training_args = TrainingArguments(
@@ -105,13 +122,13 @@ def main() -> None:
     )
     trainer = train_on_responses_only(
         trainer,
-        instruction_part="<start_of_turn>user\n",
-        response_part="<start_of_turn>model\n",
+        instruction_part=str(template_cfg["instruction_part"]),
+        response_part=str(template_cfg["response_part"]),
     )
     trainer.train()
     model.save_pretrained(OUTPUT_DIR)
     tokenizer.save_pretrained(OUTPUT_DIR)
-    print(f"Training complete. Adapter saved to {OUTPUT_DIR}")
+    print(f"Training complete ({template_cfg['chat_template']}). Adapter saved to {OUTPUT_DIR}")
 
 
 if __name__ == "__main__":

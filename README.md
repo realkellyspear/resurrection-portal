@@ -5,7 +5,7 @@ Grounded Host State Transfer & Distillation. Part of the [GHoSt Suite](https://g
 The Streamlit app turns supported conversation exports into downloadable archives:
 
 - **V1.1 Soul Shards:** PDF volumes containing the extracted user/assistant interactions.
-- **V2 GHoSTeD:** `rag_history.md` with the full extracted history, `training_data.jsonl` with the latest approximately 40% of complete interactions, and `dpo_candidates.jsonl` with up to 400 filtered preference seeds.
+- **V2 GHoSTeD:** `rag_history.md` with the full extracted history, `training_data.jsonl` with the latest configurable percentage (default 40%) of complete interactions, and `dpo_candidates.jsonl` with up to 400 filtered preference seeds.
 
 ## Supported uploads
 
@@ -23,7 +23,7 @@ The V2 JSONL uses one ShareGPT record per interaction:
 {"prompt":"...","chosen":"...","rejected":""}
 ```
 
-`training/train_sft.py` consumes that format. It uses `MODEL_NAME`, `TRAINING_DATA`, `OUTPUT_DIR`, and `MAX_SEQ_LENGTH` environment variables for configuration. The other scripts provide a compatibility entry point, a Markdown-to-ShareGPT converter for existing `ghost_pcp_*.md` volumes, a sample inference script, and an adapter merge script. Training requires a compatible CUDA/Unsloth environment; the Streamlit app dependencies alone are not sufficient to run model training.
+`training/train_sft.py` consumes that format (or use the 1-click **[Open in Google Colab](https://colab.research.google.com/github/realkellyspear/resurrection-portal/blob/main/training/Get_GHoSTeD_Colab.ipynb)** notebook). **Gemma 4** (`unsloth/gemma-4-12b-it` locally / Pro L4-A100, or `unsloth/gemma-4-E4B-it` on Free Colab T4) is recommended for persona fidelity, and `train_sft.py`, `test_model.py`, and the Colab notebook automatically adapt chat templates and response-only masking for **Gemma 4, Gemma 3, Qwen 2.5/3/3.5, Llama 3/3.1/3.2, and Mistral** (override anytime via `CHAT_TEMPLATE`). It uses `MODEL_NAME`, `CHAT_TEMPLATE`, `TRAINING_DATA`, `OUTPUT_DIR`, and `MAX_SEQ_LENGTH` environment variables for configuration. The other scripts provide a compatibility entry point, a Markdown-to-ShareGPT converter (`training/md_to_sharegpt.py`, which expects `**USER:**` and `**AI:**` headers like `rag_history.md` and GHostPCP's `ghost_pcp_*.md` volumes rather than custom character names), a sample inference script, and an Unsloth 16-bit adapter merge script. Training requires a compatible CUDA/Unsloth environment; the Streamlit app dependencies alone are not sufficient to run model training.
 
 ## Run the app
 

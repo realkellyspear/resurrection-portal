@@ -123,10 +123,23 @@ else:
     100% if fewer than 100 survive). In <code>dpo_candidates.jsonl</code>,
     <code>"rejected"</code> is intentionally blank so you can populate it via
     a base-model pass before DPO/ORPO training. Timestamped exports are ordered
-    chronologically; otherwise the export's order is used.
+    chronologically; otherwise the export's order is used.<br><br>
+    <strong>Ready to train?</strong> Open the 1-click
+    <a href="https://colab.research.google.com/github/realkellyspear/resurrection-portal/blob/main/training/Get_GHoSTeD_Colab.ipynb" target="_blank">Google Colab Fine-Tuning Notebook ↗</a>
+    (works on Free T4 with Gemma 4 E4B / Qwen3.5 / Llama 3.1, or Pro L4/A100 with Gemma 4 12B).
     """
 
 st.markdown(f'<div class="instruction-box">{instruction_text}</div>', unsafe_allow_html=True)
+
+recent_percent = 40
+if not protocol_version.startswith("V1"):
+    recent_percent = st.slider(
+        "Recent history % for personality training (Recommended: 40% — use 15–30% for multi-year archives, 60–100% for newer AIs)",
+        min_value=10,
+        max_value=100,
+        value=40,
+        step=5,
+    )
 
 uploaded_file = st.file_uploader(
     "DROP YOUR EXPORT FILE HERE (JSON, JSONL, HTML, OR ZIP)",
@@ -158,12 +171,15 @@ if uploaded_file and st.button("EXECUTE RESURRECTION", type="primary", width="st
                 download_name = "soul_shards.zip"
                 download_label = "DOWNLOAD SOUL SHARDS (ZIP)"
             else:
-                package, training_count, dpo_count = build_ghosted_zip(all_pairs)
+                package, training_count, dpo_count = build_ghosted_zip(
+                    all_pairs,
+                    recent_percent=recent_percent,
+                )
                 result_html = (
                     f"<div class='success-box'>GHoSTeD PROTOCOL COMPLETE<br>"
                     f"{len(all_pairs):,} TOTAL INTERACTIONS<br>"
                     f"RAG FILE: 100% ({len(all_pairs):,} PAIRS)<br>"
-                    f"TRAINING FILE: RECENT ~40% ({training_count:,} PAIRS)<br>"
+                    f"TRAINING FILE: RECENT ~{recent_percent}% ({training_count:,} PAIRS)<br>"
                     f"DPO CANDIDATES: {dpo_count:,} SEEDS (rejected blank for base-model pass)</div>"
                 )
                 download_name = "ghosted_package.zip"

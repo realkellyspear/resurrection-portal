@@ -396,7 +396,7 @@ def _find_message_nodes(value: object) -> list[object] | None:
 
 def _extract_gemini_json(data: object) -> list[tuple[str, str, str]]:
     items = data if isinstance(data, list) else [data]
-    pairs: list[tuple[str, str]] = []
+    pairs: list[tuple[str, str, str]] = []
     for entry in items:
         if not isinstance(entry, dict):
             continue

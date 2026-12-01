@@ -189,6 +189,24 @@ class PackageBuilderTests(unittest.TestCase):
             self.assertTrue(archive.read("soul_shard_1.pdf").startswith(b"%PDF"))
             self.assertTrue(archive.read("soul_shard_2.pdf").startswith(b"%PDF"))
 
+    def test_ghosted_package_respects_custom_recent_percent_and_validates_bounds(self):
+        pairs = [(f"q{i}", f"a{i}") for i in range(5)]
+        package_20, kept_20, _ = build_ghosted_zip(pairs, recent_percent=20)
+        self.assertEqual(kept_20, 1)
+        with zipfile.ZipFile(io.BytesIO(package_20)) as archive:
+            rows = [
+                json.loads(line)
+                for line in archive.read("training_data.jsonl").decode().splitlines()
+            ]
+        self.assertEqual(rows[0]["conversations"][0]["value"], "q4")
+
+        _, kept_100, _ = build_ghosted_zip(pairs, recent_percent=100)
+        self.assertEqual(kept_100, 5)
+
+        for invalid in (0, -10, 101):
+            with self.assertRaises(ValueError):
+                build_ghosted_zip(pairs, recent_percent=invalid)
+
 
 if __name__ == "__main__":
     unittest.main()

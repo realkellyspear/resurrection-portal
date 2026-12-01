@@ -1,30 +1,28 @@
-"""Merge a trained adapter into its original Gemma base model."""
+"""Merge a trained Gemma 4 LoRA adapter into a standalone 16-bit checkpoint."""
 
 import os
 
-import torch
-from peft import PeftModel
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from unsloth import FastLanguageModel
 
 
-MODEL_NAME = os.environ.get("MODEL_NAME", "unsloth/gemma-4-12b-it")
 ADAPTER_DIR = os.environ.get("ADAPTER_DIR", "gemma4_persona_adapter")
 MERGED_DIR = os.environ.get("MERGED_DIR", "gemma_4_persona_merged")
+MAX_SEQ_LENGTH = int(os.environ.get("MAX_SEQ_LENGTH", "2048"))
 
 
 def main() -> None:
-    base_model = AutoModelForCausalLM.from_pretrained(
-        MODEL_NAME,
-        torch_dtype=torch.float16,
-        device_map="cpu",
-        trust_remote_code=True,
+    model, tokenizer = FastLanguageModel.from_pretrained(
+        model_name=ADAPTER_DIR,
+        max_seq_length=MAX_SEQ_LENGTH,
+        dtype=None,
+        load_in_4bit=True,
     )
-    tokenizer = AutoTokenizer.from_pretrained(ADAPTER_DIR)
-    model = PeftModel.from_pretrained(base_model, ADAPTER_DIR)
-    merged_model = model.merge_and_unload()
-    merged_model.save_pretrained(MERGED_DIR, safe_serialization=True)
-    tokenizer.save_pretrained(MERGED_DIR)
-    print(f"Merged model saved to {MERGED_DIR}")
+    model.save_pretrained_merged(
+        MERGED_DIR,
+        tokenizer,
+        save_method="merged_16bit",
+    )
+    print(f"Merged 16-bit model saved to {MERGED_DIR}")
 
 
 if __name__ == "__main__":

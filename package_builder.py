@@ -59,8 +59,13 @@ def build_pdf_zip(pairs: list[tuple[str, ...]]) -> bytes:
     return zip_buffer.getvalue()
 
 
-def build_ghosted_zip(pairs: list[tuple[str, ...]]) -> tuple[bytes, int, int]:
-    keep_count = max(1, math.floor(len(pairs) * 0.40 + 0.5))
+def build_ghosted_zip(
+    pairs: list[tuple[str, ...]],
+    recent_percent: float = 40.0,
+) -> tuple[bytes, int, int]:
+    if not 0 < recent_percent <= 100:
+        raise ValueError("recent_percent must be greater than 0 and at most 100.")
+    keep_count = max(1, math.floor(len(pairs) * (recent_percent / 100.0) + 0.5))
     recent_pairs = pairs[-keep_count:]
     markdown_lines = ["# Full Conversation History", ""]
     jsonl_lines = []
