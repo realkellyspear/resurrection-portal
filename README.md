@@ -27,7 +27,7 @@ The V2 JSONL uses one ShareGPT record per interaction:
 
 ## Run the app
 
-Install the dependencies in `requirements.txt`, then run:
+Using **Python 3.10–3.12** (**3.11 recommended** for local Unsloth/CUDA), install the dependencies in `requirements.txt`, then run:
 
 ```sh
 streamlit run app.py

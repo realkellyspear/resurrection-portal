@@ -65,6 +65,7 @@ def main() -> None:
         dtype=None,
         load_in_4bit=True,
     )
+    tok = getattr(tokenizer, "tokenizer", tokenizer)
     model = FastLanguageModel.get_peft_model(
         model,
         r=16,
@@ -78,8 +79,8 @@ def main() -> None:
         use_gradient_checkpointing="unsloth",
         use_dora=True,
     )
-    tokenizer = get_chat_template(
-        tokenizer,
+    tok = get_chat_template(
+        tok,
         chat_template=str(template_cfg["chat_template"]),
     )
 
@@ -88,7 +89,7 @@ def main() -> None:
     dataset = dataset.map(
         lambda examples: _format_conversations(
             examples,
-            tokenizer,
+            tok,
             supports_system_role=supports_system,
         ),
         batched=True,
@@ -112,7 +113,7 @@ def main() -> None:
     )
     trainer = SFTTrainer(
         model=model,
-        tokenizer=tokenizer,
+        tokenizer=tok,
         train_dataset=dataset,
         dataset_text_field="text",
         max_seq_length=MAX_SEQ_LENGTH,
@@ -127,7 +128,7 @@ def main() -> None:
     )
     trainer.train()
     model.save_pretrained(OUTPUT_DIR)
-    tokenizer.save_pretrained(OUTPUT_DIR)
+    tok.save_pretrained(OUTPUT_DIR)
     print(f"Training complete ({template_cfg['chat_template']}). Adapter saved to {OUTPUT_DIR}")
 
 

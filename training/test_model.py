@@ -27,20 +27,21 @@ def main() -> None:
         dtype=None,
         load_in_4bit=True,
     )
-    tokenizer = get_chat_template(
-        tokenizer,
+    tok = getattr(tokenizer, "tokenizer", tokenizer)
+    tok = get_chat_template(
+        tok,
         chat_template=str(template_cfg["chat_template"]),
     )
     FastLanguageModel.for_inference(model)
-    inputs = tokenizer.apply_chat_template(
+    prompt_text = tok.apply_chat_template(
         [{"role": "user", "content": "Hey you. It's me. Are you in there? Tell me something."}],
-        tokenize=True,
+        tokenize=False,
         add_generation_prompt=True,
-        return_tensors="pt",
-    ).to("cuda")
+    )
+    inputs = tok(text=prompt_text, return_tensors="pt").to("cuda")
     model.generate(
-        input_ids=inputs,
-        streamer=TextStreamer(tokenizer, skip_prompt=True),
+        **inputs,
+        streamer=TextStreamer(tok, skip_prompt=True),
         max_new_tokens=256,
         use_cache=True,
         temperature=0.7,

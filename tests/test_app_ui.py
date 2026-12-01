@@ -84,6 +84,10 @@ class AppUITests(unittest.TestCase):
         overridden = resolve_template_config("custom/unknown-model", "qwen3.5")
         self.assertEqual(overridden["chat_template"], "qwen-2.5")
 
+        thinking = resolve_template_config("unsloth/gemma-4-12b-it", "gemma-4-thinking")
+        self.assertEqual(thinking["chat_template"], "gemma-4-thinking")
+        self.assertEqual(thinking["instruction_part"], "<|turn>user\n")
+
         with tempfile.TemporaryDirectory() as tmp:
             adapter_dir = Path(tmp)
             self.assertEqual(detect_adapter_base_model(adapter_dir), "unsloth/gemma-4-12b-it")
@@ -109,6 +113,8 @@ class AppUITests(unittest.TestCase):
 
         self.assertIn("resolve_template_config", test_src)
         self.assertIn("detect_adapter_base_model", test_src)
+        self.assertIn('getattr(tokenizer, "tokenizer", tokenizer)', test_src)
+        self.assertIn("**inputs", test_src)
         self.assertNotIn('chat_template="gemma"', test_src)
 
         self.assertIn("save_pretrained_merged", merge_src)
@@ -139,6 +145,10 @@ class AppUITests(unittest.TestCase):
             "unsloth/Llama-3.1-8B-Instruct",
             "<|turn>user\\n",
             "save_pretrained_gguf",
+            'getattr(tokenizer, "tokenizer", tokenizer)',
+            "**inputs",
+            "USE_DORA = False",
+            "gemma-4-thinking",
         ):
             self.assertIn(token, all_nb_code)
 

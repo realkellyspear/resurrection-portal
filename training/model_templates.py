@@ -14,6 +14,12 @@ TEMPLATE_PRESETS: dict[str, dict[str, Any]] = {
         "response_part": "<|turn>model\n",
         "supports_system_role": True,
     },
+    "gemma-4-thinking": {
+        "chat_template": "gemma-4-thinking",
+        "instruction_part": "<|turn>user\n",
+        "response_part": "<|turn>model\n",
+        "supports_system_role": True,
+    },
     "gemma-3": {
         "chat_template": "gemma-3",
         "instruction_part": "<start_of_turn>user\n",
@@ -54,7 +60,6 @@ TEMPLATE_PRESETS: dict[str, dict[str, Any]] = {
 
 _OVERRIDE_ALIASES: dict[str, str] = {
     "gemma4": "gemma-4",
-    "gemma-4-thinking": "gemma-4",
     "gemma3": "gemma-3",
     "qwen": "qwen-2.5",
     "qwen2.5": "qwen-2.5",
