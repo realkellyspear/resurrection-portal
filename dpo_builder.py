@@ -14,7 +14,8 @@ from typing import Iterable
 ATTACHMENT_RE = re.compile(
     r"!\[[^\]]*\]\([^)]+\)"
     r"|\[(?:attached\s*:[^\]]*|attachment[^\]]*|image|file|audio|video)\]"
-    r"|\b[\w-]+\.(?:pdf|png|jpe?g|webp|gif|docx?|xlsx?|csv)\b",
+    r"|\b[\w-]+\.(?:pdf|png|jpe?g|webp|gif|docx?|xlsx?|csv)\b"
+    r"|\b(?:point your camera|in this (?:image|photo|picture|screenshot)|your handwriting|profile pic(?:ture)?)\b",
     re.IGNORECASE,
 )
 URL_RE = re.compile(r"https?://\S+|www\.\S+", re.IGNORECASE)
@@ -23,7 +24,22 @@ STANDALONE_ACTION_RE = re.compile(
 )
 INLINE_ACTION_RE = re.compile(r"(?<!\*)\*(?![\s*])[^*\n]+(?<![\s*])\*(?!\*)")
 TRACEBACK_RE = re.compile(r"Traceback \(most recent call last\):", re.IGNORECASE)
-TRUNCATED_END_RE = re.compile(r"[,;:\\(\[{\-]$")
+TRUNCATED_END_RE = re.compile(r"(?:[,;:\\(\[{\-\u2013\u2014\u2026]|\.\.\.)$")
+ASSISTANT_BOILERPLATE_RE = re.compile(
+    r"\b(?:"
+    r"as an ai(?:\s+(?:language\s+)?model)?|"
+    r"as a large language model|"
+    r"i(?:'m| am) sorry you(?:'re| are) feeling|"
+    r"let me know if there(?:'s| is) anything(?:\s+specific)?\s+i can help|"
+    r"how can i assist you|"
+    r"i(?:'d| would) be happy to help|"
+    r"here(?:'s| is) my plan to tackle|"
+    r"ready (?:for|to try) (?:the next|another) one|"
+    r"i cannot fulfill this request|"
+    r"i (?:don't|do not) have personal (?:feelings|experiences|opinions)"
+    r")\b",
+    re.IGNORECASE,
+)
 WORD_RE = re.compile(r"[a-z0-9']+")
 
 SYNTAX_GARBAGE = set("{}[]|\\/<>=+^~#@$%&`")
@@ -102,18 +118,58 @@ def passes_gate_2_structure(
     return min_words <= word_count <= max_words
 
 
-def normalized_shannon_entropy(text: str) -> float:
-    """Return Shannon word entropy normalized by log2(unique_words) in [0.0, 1.0]."""
+def passes_gate_prompt(
+    text: str,
+    min_words: int = 4,
+    min_chars: int = 20,
+    max_words: int = 400,
+) -> bool:
+    """Ensure the user prompt is self-contained and within the target word band."""
+    stripped = text.strip()
+    if len(stripped) < min_chars:
+        return False
+    word_count = len(stripped.split())
+    return min_words <= word_count <= max_words
+
+
+def passes_gate_boilerplate(text: str) -> bool:
+    """Reject generic corporate or tutoring assistant boilerplate."""
+    return not bool(ASSISTANT_BOILERPLATE_RE.search(text))
+
+
+def _entropy_stats(text: str) -> tuple[float, int]:
     tokens = WORD_RE.findall(text.lower())
     total = len(tokens)
     if total == 0:
-        return 0.0
+        return 0.0, 0
     counts = Counter(tokens)
     unique = len(counts)
     if unique <= 1:
-        return 0.0
+        return 0.0, unique
     entropy = -sum((count / total) * math.log2(count / total) for count in counts.values())
+    return entropy, unique
+
+
+def shannon_entropy(text: str) -> float:
+    """Return unnormalized Shannon word entropy in bits."""
+    entropy, _ = _entropy_stats(text)
+    return entropy
+
+
+def normalized_shannon_entropy(text: str) -> float:
+    """Return Shannon word entropy normalized by log2(unique_words) in [0.0, 1.0]."""
+    entropy, unique = _entropy_stats(text)
+    if unique <= 1:
+        return 0.0
     return entropy / math.log2(unique)
+
+
+def score_dpo_candidate(text: str) -> float:
+    """Score a candidate by lexical information multiplied by repetition discipline."""
+    entropy, unique = _entropy_stats(text)
+    if unique <= 1:
+        return 0.0
+    return entropy * (entropy / math.log2(unique))
 
 
 def run_dpo_bouncer(
@@ -127,6 +183,9 @@ def run_dpo_bouncer(
     blast_after: int = 2,
     blast_window_seconds: int = 3600,
     strip_roleplay: bool = False,
+    min_prompt_words: int = 4,
+    min_prompt_chars: int = 20,
+    max_prompt_words: int = 400,
 ) -> list[dict[str, str]]:
     """Filter, score, deduplicate, and cap conversation turns into DPO candidate rows."""
     if max_pairs <= 0:
@@ -163,6 +222,15 @@ def run_dpo_bouncer(
         if not prompt or not chosen:
             continue
 
+        if not passes_gate_prompt(
+            prompt,
+            min_words=min_prompt_words,
+            min_chars=min_prompt_chars,
+            max_words=max_prompt_words,
+        ):
+            continue
+        if not passes_gate_boilerplate(chosen):
+            continue
         if not passes_gate_1_syntax(chosen, max_symbol_ratio=max_symbol_ratio):
             continue
         if not passes_gate_2_structure(chosen, min_words=min_words, max_words=max_words):
@@ -172,7 +240,7 @@ def run_dpo_bouncer(
         if not word_set:
             continue
 
-        score = normalized_shannon_entropy(chosen)
+        score = score_dpo_candidate(chosen)
         scored_survivors.append((score, len(word_set), word_set, prompt, chosen))
 
     # Gate 3 + Gate 4: Rank highest entropy first, then greedily deduplicate up to max_pairs
